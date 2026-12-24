@@ -10,7 +10,7 @@ import {
 const refreshCookieOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "none",
     maxAge:
         Number(process.env.REFRESH_TOKEN_DAYS || 7) *
         24 * 60 * 60 * 1000,
@@ -20,7 +20,7 @@ const refreshCookieOptions = {
 const clearRefreshCookieOptions = {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
+    sameSite: "none",
     path: "/api/user/v1",
 };
 

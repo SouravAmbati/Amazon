@@ -21,37 +21,6 @@ export const ProductProvider = ({ children }) => {
     // Authentication
     const [user, setUser] = useState(null);
     const [authLoading, setAuthLoading] = useState(true);
-    useEffect(() => {
-        let cancelled = false;
-
-        const restoreSession = async () => {
-            try {
-                // If access token is missing, api's interceptor attempts
-                // the refresh-cookie flow after this request gets a 401.
-                const response = await api.get("/api/user/v1/me");
-
-                if (!cancelled) {
-                    setUser(response.data.user);
-                }
-            } catch {
-                clearAccessToken();
-
-                if (!cancelled) {
-                    setUser(null);
-                }
-            } finally {
-                if (!cancelled) {
-                    setAuthLoading(false);
-                }
-            }
-        };
-
-        restoreSession();
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
     // Product detail
     const [productDetail, setProductDetail] = useState(null);
     const [productDetailLoading, setProductDetailLoading] =
