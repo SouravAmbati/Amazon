@@ -46,6 +46,10 @@ initializeSocket(server);
 
 connectCloudinary();
 
+app.get('/',(req,res)=>{
+    res.send("server is up and running");
+})
+
 app.use("/api/product/v1", UploadRouter);
 app.use("/api/auth/v1", AuthRouter);
 app.use("/api/products/v1", ProductRouter);
