@@ -6,7 +6,7 @@ import {
     useState,
 } from "react";
 import axios from "axios";
-import api, { setAccessToken, clearAccessToken } from "../api/api.js";
+import api, { setAccessToken, clearAccessToken,refreshAccessToken } from "../api/api.js";
 api.defaults.baseURL = import.meta.env.VITE_BACKEND_URL;
 api.defaults.withCredentials = true;
 export const ProductContext = createContext();
@@ -696,38 +696,62 @@ export const ProductProvider = ({ children }) => {
     }, []);
 
     // Load the current session without referencing checkAuth in an effect dependency.
-    useEffect(() => {
-        let cancelled = false;
+    
+useEffect(() => {
+    let cancelled = false;
 
-        const loadCurrentUser = async () => {
-            try {
-                const response = await api.get("/api/user/v1/me");
-                if (cancelled) return;
+    const restoreAuthentication = async () => {
+        try {
+            console.log("Restoring authentication...");
 
-                if (response.data?.success) {
-                    setUser(response.data.user ?? null);
-                } else {
-                    setUser(null);
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    setUser(null);
-                    // A 401 means there is no active session.
-                    if (error.response?.status !== 401) {
-                        console.error(
-                            "Authentication check failed:",
-                            error.response?.data || error.message
-                        );
-                    }
-                }
-            } finally {
-                if (!cancelled) setAuthLoading(false);
+            // STEP 1: Explicitly refresh the access token.
+            const token = await refreshAccessToken();
+
+            console.log("Access token restored:", !!token);
+
+            if (cancelled) return;
+
+            // STEP 2: Fetch the authenticated user.
+            const response = await api.get(
+                "/api/user/v1/me"
+            );
+
+            if (cancelled) return;
+
+            if (response.data?.success) {
+                setUser(response.data.user);
+                console.log("User session restored!");
+            } else {
+                setUser(null);
             }
-        };
 
-        loadCurrentUser();
-        return () => { cancelled = true; };
-    }, []);
+        } catch (error) {
+            console.error(
+                "Authentication restoration failed:",
+                error.response?.status,
+                error.response?.data || error.message
+            );
+
+            clearAccessToken();
+
+            if (!cancelled) {
+                setUser(null);
+            }
+
+        } finally {
+            if (!cancelled) {
+                setAuthLoading(false);
+            }
+        }
+    };
+
+    restoreAuthentication();
+
+    return () => {
+        cancelled = true;
+    };
+}, []);
+
 
 
     const signup = async (username, email, password) => {

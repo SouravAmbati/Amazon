@@ -8,6 +8,84 @@ const api = axios.create({
     withCredentials: true,
 });
 
+// Share one refresh request between all callers.
+let refreshPromise = null;
+
+export const refreshAccessToken = async () => {
+    if (!refreshPromise) {
+        refreshPromise = refreshApi
+            .post("/api/user/v1/refresh")
+            .then((response) => {
+                const newToken = response.data?.accessToken;
+
+                if (!newToken) {
+                    throw new Error(
+                        "Refresh response did not contain accessToken"
+                    );
+                }
+
+                setAccessToken(newToken);
+
+                return newToken;
+            })
+            .finally(() => {
+                refreshPromise = null;
+            });
+    }
+
+    return refreshPromise;
+};
+
+const excludedRoutes = [
+    "/api/user/v1/login",
+    "/api/user/v1/signup",
+    "/api/user/v1/refresh",
+    "/api/user/v1/logout",
+];
+
+api.interceptors.response.use(
+    (response) => response,
+    async (error) => {
+        const originalRequest = error.config;
+
+        if (!originalRequest) {
+            return Promise.reject(error);
+        }
+
+        const requestUrl = originalRequest.url || "";
+
+        const isExcludedRoute = excludedRoutes.some(
+            (route) => requestUrl.includes(route)
+        );
+
+        if (
+            error.response?.status !== 401 ||
+            originalRequest._retry ||
+            isExcludedRoute
+        ) {
+            return Promise.reject(error);
+        }
+
+        originalRequest._retry = true;
+
+        try {
+            const newAccessToken = await refreshAccessToken();
+
+            originalRequest.headers =
+                originalRequest.headers || {};
+
+            originalRequest.headers.Authorization =
+                `Bearer ${newAccessToken}`;
+
+            return api(originalRequest);
+
+        } catch (refreshError) {
+            clearAccessToken();
+            return Promise.reject(refreshError);
+        }
+    }
+);
+
 // Separate instance: refresh requests bypass api's response interceptor.
 const refreshApi = axios.create({
     baseURL,
