@@ -125,8 +125,7 @@ export const createProduct = async (req, res) => {
                 productId,
             },
       });
-    //for testing purpose
-    //ImplementSearch(productId)
+    ImplementSearch(productId)
     return res.status(201).json(response);
   } catch (error) {
     if (imagesURL.length > 0) {
